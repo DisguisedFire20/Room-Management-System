@@ -1,0 +1,289 @@
+
+const express = require("express");
+const mongoose = require("mongoose");
+
+const Booking = require("../models/Booking");
+const User = require("../models/User");
+const Room = require("../models/Room");
+
+const router = express.Router();
+
+// CREATE BOOKING
+router.post("/", async (req, res) => {
+  try {
+    const {
+      userId,
+      roomId,
+      bookingDate,
+      startTime,
+      endTime,
+    } = req.body;
+
+    if (!userId || !roomId || !bookingDate || !startTime || !endTime) {
+      return res.status(400).json({
+        message: "Please provide all booking details",
+      });
+    }
+
+    if (
+      !mongoose.Types.ObjectId.isValid(userId) ||
+      !mongoose.Types.ObjectId.isValid(roomId)
+    ) {
+      return res.status(400).json({
+        message: "Invalid user ID or room ID",
+      });
+    }
+
+    // Validate date
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(bookingDate)) {
+      return res.status(400).json({
+        message: "Please enter a valid booking date",
+      });
+    }
+
+    const [year, month, day] = bookingDate.split("-").map(Number);
+    const parsedDate = new Date(Date.UTC(year, month - 1, day));
+
+    if (
+      parsedDate.getUTCFullYear() !== year ||
+      parsedDate.getUTCMonth() !== month - 1 ||
+      parsedDate.getUTCDate() !== day
+    ) {
+      return res.status(400).json({
+        message: "Please enter a valid booking date",
+      });
+    }
+
+    // Validate time
+    const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+    if (!timeRegex.test(startTime) || !timeRegex.test(endTime)) {
+      return res.status(400).json({
+        message: "Please enter valid times",
+      });
+    }
+
+    if (startTime >= endTime) {
+      return res.status(400).json({
+        message: "End time must be later than start time",
+      });
+    }
+
+    const user = await User.findById(userId);
+    const room = await Room.findById(roomId);
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    if (!room) {
+      return res.status(404).json({
+        message: "Room not found",
+      });
+    }
+
+    if (!room.isAvailable) {
+      return res.status(400).json({
+        message: "This room is not available",
+      });
+    }
+
+    // Check overlapping bookings
+    const existingBooking = await Booking.findOne({
+      roomId,
+      bookingDate,
+      status: { $ne: "Cancelled" },
+      startTime: { $lt: endTime },
+      endTime: { $gt: startTime },
+    });
+
+    if (existingBooking) {
+      return res.status(400).json({
+        message: "This room is already booked for the selected time",
+      });
+    }
+
+    const booking = await Booking.create({
+      userId,
+      roomId,
+      bookingDate,
+      startTime,
+      endTime,
+    });
+
+    return res.status(201).json({
+      message: "Room booked successfully",
+      booking,
+    });
+  } catch (error) {
+    console.error("Create booking error:", error);
+
+    return res.status(500).json({
+      message: "Unable to create booking",
+    });
+  }
+});
+
+// GET BOOKINGS FOR A SPECIFIC USER
+router.get("/user/:userId", async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        message: "Invalid user ID",
+      });
+    }
+
+    const bookings = await Booking.find({ userId })
+      .populate("roomId")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      count: bookings.length,
+      bookings,
+    });
+  } catch (error) {
+    console.error("Fetch user bookings error:", error);
+
+    return res.status(500).json({
+      message: "Unable to fetch bookings",
+    });
+  }
+});
+
+// GET ALL BOOKINGS
+router.get("/", async (req, res) => {
+  try {
+    const bookings = await Booking.find()
+      .populate("userId", "name email")
+      .populate("roomId", "roomName roomNumber location")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      count: bookings.length,
+      bookings,
+    });
+  } catch (error) {
+    console.error("Fetch all bookings error:", error);
+
+    return res.status(500).json({
+      message: "Unable to fetch bookings",
+    });
+  }
+});
+
+// UPDATE BOOKING STATUS (ADMIN FEATURE)
+router.put("/:id/status", async (req, res) => {
+  try {
+    const { status } = req.body;
+    const { id } = req.params;
+
+    const allowedStatuses = [
+      "Pending",
+      "Confirmed",
+      "Cancelled",
+      "Completed",
+    ];
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid booking ID",
+      });
+    }
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        message: "Invalid booking status",
+      });
+    }
+
+    const booking = await Booking.findByIdAndUpdate(
+      id,
+      { status },
+      { new: true, runValidators: true }
+    );
+
+    if (!booking) {
+      return res.status(404).json({
+        message: "Booking not found",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Booking status updated successfully",
+      booking,
+    });
+  } catch (error) {
+    console.error("Update booking status error:", error);
+
+    return res.status(500).json({
+      message: "Unable to update booking status",
+    });
+  }
+});
+
+// CANCEL OWN BOOKING (USER FEATURE)
+router.put("/:id/cancel", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { userId } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid booking ID",
+      });
+    }
+
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        message: "Valid user ID is required",
+      });
+    }
+
+    const booking = await Booking.findById(id);
+
+    if (!booking) {
+      return res.status(404).json({
+        message: "Booking not found",
+      });
+    }
+
+    // Make sure the booking belongs to this user
+    if (booking.userId.toString() !== userId) {
+      return res.status(403).json({
+        message: "You can only cancel your own bookings",
+      });
+    }
+
+    if (booking.status === "Cancelled") {
+      return res.status(400).json({
+        message: "This booking is already cancelled",
+      });
+    }
+
+    if (booking.status === "Completed") {
+      return res.status(400).json({
+        message: "Completed bookings cannot be cancelled",
+      });
+    }
+
+    booking.status = "Cancelled";
+    await booking.save();
+
+    return res.status(200).json({
+      message: "Booking cancelled successfully",
+      booking,
+    });
+  } catch (error) {
+    console.error("Cancel booking error:", error);
+
+    return res.status(500).json({
+      message: "Unable to cancel booking",
+    });
+  }
+});
+
+module.exports = router;

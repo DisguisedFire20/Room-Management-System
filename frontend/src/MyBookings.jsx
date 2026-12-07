@@ -16,8 +16,15 @@ function MyBookings({ user }) {
       setLoading(true);
       setError("");
 
+      const token = localStorage.getItem("token");
+
       const response = await fetch(
-        `${API_URL}/bookings/user/${userId}`
+        `${API_URL}/bookings/user/${userId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
 
       const data = await response.json();
@@ -53,7 +60,6 @@ function MyBookings({ user }) {
     }
   };
 
-  // Cancel booking
   const handleCancelBooking = async (bookingId) => {
     const confirmCancel = window.confirm(
       "Are you sure you want to cancel this booking?"
@@ -65,14 +71,15 @@ function MyBookings({ user }) {
       setCancellingId(bookingId);
       setError("");
 
+      const token = localStorage.getItem("token");
+
       const response = await fetch(
         `${API_URL}/bookings/${bookingId}/cancel`,
         {
           method: "PUT",
           headers: {
-            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ userId }),
         }
       );
 

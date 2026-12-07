@@ -3,34 +3,34 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const Booking = require("../models/Booking");
-const User = require("../models/User");
 const Room = require("../models/Room");
+
+const { protect, adminOnly } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// CREATE BOOKING
-router.post("/", async (req, res) => {
+// CREATE BOOKING (LOGIN REQUIRED)
+router.post("/", protect, async (req, res) => {
   try {
     const {
-      userId,
       roomId,
       bookingDate,
       startTime,
       endTime,
     } = req.body;
 
-    if (!userId || !roomId || !bookingDate || !startTime || !endTime) {
+    // Get user ID from verified JWT, not request body
+    const userId = req.user._id;
+
+    if (!roomId || !bookingDate || !startTime || !endTime) {
       return res.status(400).json({
         message: "Please provide all booking details",
       });
     }
 
-    if (
-      !mongoose.Types.ObjectId.isValid(userId) ||
-      !mongoose.Types.ObjectId.isValid(roomId)
-    ) {
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
       return res.status(400).json({
-        message: "Invalid user ID or room ID",
+        message: "Invalid room ID",
       });
     }
 
@@ -69,14 +69,7 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const user = await User.findById(userId);
     const room = await Room.findById(roomId);
-
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found",
-      });
-    }
 
     if (!room) {
       return res.status(404).json({
@@ -126,8 +119,8 @@ router.post("/", async (req, res) => {
   }
 });
 
-// GET BOOKINGS FOR A SPECIFIC USER
-router.get("/user/:userId", async (req, res) => {
+// GET BOOKINGS FOR LOGGED-IN USER ONLY
+router.get("/user/:userId", protect, async (req, res) => {
   try {
     const { userId } = req.params;
 
@@ -137,7 +130,16 @@ router.get("/user/:userId", async (req, res) => {
       });
     }
 
-    const bookings = await Booking.find({ userId })
+    // Verify that the requested ID belongs to logged-in user
+    if (req.user._id.toString() !== userId) {
+      return res.status(403).json({
+        message: "You can only view your own bookings",
+      });
+    }
+
+    const bookings = await Booking.find({
+      userId: req.user._id,
+    })
       .populate("roomId")
       .sort({ createdAt: -1 });
 
@@ -154,8 +156,8 @@ router.get("/user/:userId", async (req, res) => {
   }
 });
 
-// GET ALL BOOKINGS
-router.get("/", async (req, res) => {
+// GET ALL BOOKINGS (ADMIN ONLY)
+router.get("/", protect, adminOnly, async (req, res) => {
   try {
     const bookings = await Booking.find()
       .populate("userId", "name email")
@@ -175,8 +177,8 @@ router.get("/", async (req, res) => {
   }
 });
 
-// UPDATE BOOKING STATUS (ADMIN FEATURE)
-router.put("/:id/status", async (req, res) => {
+// UPDATE BOOKING STATUS (ADMIN ONLY)
+router.put("/:id/status", protect, adminOnly, async (req, res) => {
   try {
     const { status } = req.body;
     const { id } = req.params;
@@ -225,21 +227,14 @@ router.put("/:id/status", async (req, res) => {
   }
 });
 
-// CANCEL OWN BOOKING (USER FEATURE)
-router.put("/:id/cancel", async (req, res) => {
+// CANCEL OWN BOOKING (LOGIN REQUIRED)
+router.put("/:id/cancel", protect, async (req, res) => {
   try {
     const { id } = req.params;
-    const { userId } = req.body;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         message: "Invalid booking ID",
-      });
-    }
-
-    if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
-      return res.status(400).json({
-        message: "Valid user ID is required",
       });
     }
 
@@ -251,8 +246,8 @@ router.put("/:id/cancel", async (req, res) => {
       });
     }
 
-    // Make sure the booking belongs to this user
-    if (booking.userId.toString() !== userId) {
+    // Verify ownership using authenticated user
+    if (booking.userId.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         message: "You can only cancel your own bookings",
       });

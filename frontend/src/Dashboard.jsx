@@ -15,16 +15,12 @@ function Dashboard({ user, onLogout }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [showAddRoom, setShowAddRoom] = useState(false);
+  const [activeView, setActiveView] = useState("dashboard");
   const [editingRoom, setEditingRoom] = useState(null);
-  const [showBookingForm, setShowBookingForm] = useState(false);
-  const [showMyBookings, setShowMyBookings] = useState(false);
-  const [showAllBookings, setShowAllBookings] = useState(false);
 
   const isAdmin = user?.role === "admin";
   const token = localStorage.getItem("token");
 
-  // Fetch rooms with JWT authentication
   const fetchRooms = async () => {
     try {
       setLoading(true);
@@ -54,19 +50,16 @@ function Dashboard({ user, onLogout }) {
     fetchRooms();
   }, []);
 
-  // Add room
   const handleRoomAdded = () => {
-    setShowAddRoom(false);
     fetchRooms();
+    setActiveView("rooms");
   };
 
-  // Update room
   const handleRoomUpdated = () => {
     setEditingRoom(null);
     fetchRooms();
   };
 
-  // Delete room with JWT authentication
   const handleDeleteRoom = async (roomId) => {
     const confirmDelete = window.confirm(
       "Are you sure you want to delete this room?"
@@ -101,52 +94,85 @@ function Dashboard({ user, onLogout }) {
 
   const unavailableRooms = rooms.length - availableRooms;
 
+  const menuItems = [
+    { id: "dashboard", label: "Dashboard", icon: "▦" },
+    { id: "rooms", label: "Rooms", icon: "▣" },
+    ...(isAdmin
+      ? [
+          { id: "addRoom", label: "Add Room", icon: "+" },
+          { id: "allBookings", label: "All Bookings", icon: "▤" },
+        ]
+      : [
+          { id: "bookRoom", label: "Book a Room", icon: "+" },
+          { id: "myBookings", label: "My Bookings", icon: "▤" },
+        ]),
+  ];
+
+  const pageTitles = {
+    dashboard: "Dashboard",
+    rooms: "Meeting Rooms",
+    addRoom: "Add New Room",
+    bookRoom: "Book a Room",
+    myBookings: "My Bookings",
+    allBookings: "All Bookings",
+  };
+
   return (
     <div className="dashboard">
 
       {/* Sidebar */}
       <aside className="sidebar">
-        <h2>RoomEase</h2>
+        <h2 className="sidebar-brand">RoomEase</h2>
+
+        <p className="sidebar-heading">MENU</p>
 
         <div className="sidebar-menu">
-          <p>Dashboard</p>
-          <p>Rooms</p>
-
-          {isAdmin ? (
-            <p
+          {menuItems.map((item) => (
+            <button
+              key={item.id}
+              className={`sidebar-link ${
+                activeView === item.id ? "active" : ""
+              }`}
               onClick={() => {
-                setShowAllBookings(!showAllBookings);
-                setShowAddRoom(false);
+                setActiveView(item.id);
                 setEditingRoom(null);
               }}
             >
-              All Bookings
-            </p>
-          ) : (
-            <p
-              onClick={() => {
-                setShowMyBookings(!showMyBookings);
-                setShowBookingForm(false);
-              }}
-            >
-              My Bookings
-            </p>
-          )}
+              <span className="sidebar-icon">{item.icon}</span>
+              {item.label}
+            </button>
+          ))}
         </div>
 
-        <button onClick={onLogout} className="logout-button">
-          Logout
-        </button>
+        <div className="sidebar-bottom">
+          <div className="sidebar-user">
+            <div className="user-avatar">
+              {user?.name?.charAt(0).toUpperCase() || "U"}
+            </div>
+            <div>
+              <strong>{user?.name || "User"}</strong>
+              <small>{isAdmin ? "Administrator" : "User"}</small>
+            </div>
+          </div>
+
+          <button
+            onClick={onLogout}
+            className="logout-button"
+          >
+            <span className="sidebar-icon">↪</span>
+            Logout
+          </button>
+        </div>
       </aside>
 
-      {/* Main Dashboard */}
+      {/* Main Content */}
       <main className="dashboard-main">
 
         {/* Header */}
         <header className="dashboard-header">
           <div>
-            <h1>Dashboard</h1>
-            <p>Welcome, {user?.name || "User"}!</p>
+            <h1>{pageTitles[activeView]}</h1>
+            <p>Welcome back, {user?.name || "User"}!</p>
           </div>
 
           <span className="user-role">
@@ -154,199 +180,202 @@ function Dashboard({ user, onLogout }) {
           </span>
         </header>
 
-        {/* Statistics */}
-        <section className="dashboard-stats">
-          <div className="stat-card">
-            <h3>Total Rooms</h3>
-            <p>{rooms.length}</p>
-          </div>
+        {/* Dashboard Overview */}
+        {activeView === "dashboard" && (
+          <>
+            <section className="dashboard-stats">
+              <div className="stat-card">
+                <h3>Total Rooms</h3>
+                <p>{loading ? "..." : rooms.length}</p>
+              </div>
 
-          <div className="stat-card">
-            <h3>Available Rooms</h3>
-            <p>{availableRooms}</p>
-          </div>
+              <div className="stat-card">
+                <h3>Available Rooms</h3>
+                <p>{loading ? "..." : availableRooms}</p>
+              </div>
 
-          <div className="stat-card">
-            <h3>Unavailable Rooms</h3>
-            <p>{unavailableRooms}</p>
-          </div>
-        </section>
+              <div className="stat-card">
+                <h3>Unavailable Rooms</h3>
+                <p>{loading ? "..." : unavailableRooms}</p>
+              </div>
+            </section>
 
-        {/* User Actions */}
-        {!isAdmin && (
-          <div className="dashboard-actions">
-            <button
-              className="book-room-button"
-              onClick={() => {
-                setShowBookingForm(!showBookingForm);
-                setShowMyBookings(false);
-              }}
-            >
-              {showBookingForm ? "Close Booking" : "Book a Room"}
-            </button>
+            <section className="rooms-section">
+              <h2>Welcome to RoomEase</h2>
+              <p>
+                Manage meeting rooms and bookings easily using
+                the sidebar menu.
+              </p>
 
-            <button
-              className="my-bookings-button"
-              onClick={() => {
-                setShowMyBookings(!showMyBookings);
-                setShowBookingForm(false);
-              }}
-            >
-              {showMyBookings ? "Hide My Bookings" : "My Bookings"}
-            </button>
-          </div>
+              <div className="dashboard-actions">
+                <button
+                  className="book-room-button"
+                  onClick={() =>
+                    setActiveView(isAdmin ? "rooms" : "bookRoom")
+                  }
+                >
+                  {isAdmin ? "View Rooms" : "Book a Room"}
+                </button>
+
+                <button
+                  className="my-bookings-button"
+                  onClick={() =>
+                    setActiveView(
+                      isAdmin ? "allBookings" : "myBookings"
+                    )
+                  }
+                >
+                  {isAdmin ? "View All Bookings" : "My Bookings"}
+                </button>
+              </div>
+            </section>
+          </>
         )}
 
-        {/* Admin Actions */}
-        {isAdmin && (
-          <div className="dashboard-actions">
-            <button
-              className="add-room-button"
-              onClick={() => {
-                setShowAddRoom(!showAddRoom);
-                setShowAllBookings(false);
-                setEditingRoom(null);
-              }}
-            >
-              + Add Room
-            </button>
+        {/* Rooms Section */}
+        {activeView === "rooms" && (
+          <section className="rooms-section">
+            <div className="rooms-section-header">
+              <div>
+                <h2>Meeting Rooms</h2>
+                <p>Browse the rooms available in RoomEase.</p>
+              </div>
 
-            <button
-              className="my-bookings-button"
-              onClick={() => {
-                setShowAllBookings(!showAllBookings);
-                setShowAddRoom(false);
-                setEditingRoom(null);
-              }}
-            >
-              {showAllBookings ? "Hide All Bookings" : "All Bookings"}
-            </button>
-          </div>
-        )}
-
-        {/* User Booking History */}
-        {showMyBookings && !isAdmin && (
-          <MyBookings user={user} />
-        )}
-
-        {/* Admin All Bookings */}
-        {showAllBookings && isAdmin && (
-          <AllBookings />
-        )}
-
-        {/* User Booking Form */}
-        {showBookingForm && !isAdmin && (
-          <BookRoom
-            user={user}
-            rooms={rooms}
-            onBookingCreated={() => {
-              setShowBookingForm(false);
-              fetchRooms();
-            }}
-            onCancel={() => setShowBookingForm(false)}
-          />
-        )}
-
-        {/* Room Section */}
-        <section className="rooms-section">
-          <div className="rooms-section-header">
-            <div>
-              <h2>Meeting Rooms</h2>
-              <p>Browse the rooms available in RoomEase.</p>
+              {isAdmin && (
+                <button
+                  className="add-room-button"
+                  onClick={() => setActiveView("addRoom")}
+                >
+                  + Add Room
+                </button>
+              )}
             </div>
-          </div>
 
-          {/* Add Room Form */}
-          {showAddRoom && isAdmin && (
+            {editingRoom && isAdmin && (
+              <EditRoom
+                room={editingRoom}
+                onRoomUpdated={handleRoomUpdated}
+                onCancel={() => setEditingRoom(null)}
+              />
+            )}
+
+            {loading && <p>Loading rooms...</p>}
+
+            {error && (
+              <p className="error-message">{error}</p>
+            )}
+
+            {!loading && !error && rooms.length === 0 && (
+              <p>No rooms have been added yet.</p>
+            )}
+
+            {!loading && !error && rooms.length > 0 && (
+              <div className="rooms-grid">
+                {rooms.map((room) => (
+                  <div className="room-card" key={room._id}>
+                    <div className="room-card-header">
+                      <h3>{room.roomName}</h3>
+
+                      <span
+                        className={
+                          room.isAvailable
+                            ? "room-status available"
+                            : "room-status unavailable"
+                        }
+                      >
+                        {room.isAvailable
+                          ? "Available"
+                          : "Unavailable"}
+                      </span>
+                    </div>
+
+                    <p>
+                      <strong>Room Number:</strong> {room.roomNumber}
+                    </p>
+
+                    <p>
+                      <strong>Capacity:</strong> {room.capacity} people
+                    </p>
+
+                    <p>
+                      <strong>Location:</strong> {room.location}
+                    </p>
+
+                    <p>
+                      <strong>Price per Hour:</strong> ₹
+                      {room.pricePerHour}
+                    </p>
+
+                    <p>
+                      <strong>Facilities:</strong>{" "}
+                      {room.facilities?.length
+                        ? room.facilities.join(", ")
+                        : "Not specified"}
+                    </p>
+
+                    {isAdmin && (
+                      <div className="room-admin-actions">
+                        <button
+                          className="edit-room-button"
+                          onClick={() => setEditingRoom(room)}
+                        >
+                          Edit
+                        </button>
+
+                        <button
+                          className="delete-room-button"
+                          onClick={() => handleDeleteRoom(room._id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Add Room */}
+        {activeView === "addRoom" && isAdmin && (
+          <section className="rooms-section">
             <AddRoom
               onRoomAdded={handleRoomAdded}
-              onCancel={() => setShowAddRoom(false)}
+              onCancel={() => setActiveView("rooms")}
             />
-          )}
+          </section>
+        )}
 
-          {/* Edit Room Form */}
-          {editingRoom && isAdmin && (
-            <EditRoom
-              room={editingRoom}
-              onRoomUpdated={handleRoomUpdated}
-              onCancel={() => setEditingRoom(null)}
+        {/* Book a Room */}
+        {activeView === "bookRoom" && !isAdmin && (
+          <section className="rooms-section">
+            <BookRoom
+              user={user}
+              rooms={rooms}
+              onBookingCreated={() => {
+                fetchRooms();
+                setActiveView("myBookings");
+              }}
+              onCancel={() => setActiveView("dashboard")}
             />
-          )}
+          </section>
+        )}
 
-          {loading && <p>Loading rooms...</p>}
+        {/* My Bookings */}
+        {activeView === "myBookings" && !isAdmin && (
+          <section className="rooms-section">
+            <MyBookings user={user} />
+          </section>
+        )}
 
-          {error && <p className="error-message">{error}</p>}
+        {/* All Bookings */}
+        {activeView === "allBookings" && isAdmin && (
+          <section className="rooms-section">
+            <AllBookings />
+          </section>
+        )}
 
-          {!loading && !error && rooms.length === 0 && (
-            <p>No rooms have been added yet.</p>
-          )}
-
-          {!loading && rooms.length > 0 && (
-            <div className="rooms-grid">
-              {rooms.map((room) => (
-                <div className="room-card" key={room._id}>
-                  <div className="room-card-header">
-                    <h3>{room.roomName}</h3>
-
-                    <span
-                      className={
-                        room.isAvailable
-                          ? "room-status available"
-                          : "room-status unavailable"
-                      }
-                    >
-                      {room.isAvailable ? "Available" : "Unavailable"}
-                    </span>
-                  </div>
-
-                  <p>
-                    <strong>Room Number:</strong> {room.roomNumber}
-                  </p>
-
-                  <p>
-                    <strong>Capacity:</strong> {room.capacity} people
-                  </p>
-
-                  <p>
-                    <strong>Location:</strong> {room.location}
-                  </p>
-
-                  <p>
-                    <strong>Price per Hour:</strong> ₹{room.pricePerHour}
-                  </p>
-
-                  <p>
-                    <strong>Facilities:</strong>{" "}
-                    {room.facilities?.length
-                      ? room.facilities.join(", ")
-                      : "Not specified"}
-                  </p>
-
-                  {isAdmin && (
-                    <div className="room-admin-actions">
-                      <button
-                        className="edit-room-button"
-                        onClick={() => {
-                          setShowAddRoom(false);
-                          setEditingRoom(room);
-                        }}
-                      >
-                        Edit
-                      </button>
-
-                      <button
-                        className="delete-room-button"
-                        onClick={() => handleDeleteRoom(room._id)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
       </main>
     </div>
   );

@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
 
-const API_URL = "https://roomease-backend-wjea.onrender.com/api";
+	const API_URL = import.meta.env.VITE_API_URL;
 
 function MyBookings({ user }) {
   const [bookings, setBookings] = useState([]);

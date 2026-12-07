@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "https://roomease-backend-wjea.onrender.com/api";
 
 function BookRoom({ user, rooms, onBookingCreated, onCancel }) {
   const [roomId, setRoomId] = useState("");

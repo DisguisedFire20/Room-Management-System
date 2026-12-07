@@ -8,7 +8,7 @@ import BookRoom from "./BookRoom";
 import MyBookings from "./MyBookings";
 import AllBookings from "./AllBookings";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "https://roomease-backend-wjea.onrender.com/api";
 
 function Dashboard({ user, onLogout }) {
   const [rooms, setRooms] = useState([]);

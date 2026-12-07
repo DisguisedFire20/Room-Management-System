@@ -3,7 +3,7 @@ import { useState } from "react";
 import "./App.css";
 import Dashboard from "./Dashboard";
 
-const API_URL = "http://localhost:5000/api/auth";
+const API_URL = "https://roomease-backend-wjea.onrender.com/api/auth";
 
 function App() {
   const [user, setUser] = useState(() => {

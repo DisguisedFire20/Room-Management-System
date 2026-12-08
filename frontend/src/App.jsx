@@ -3,7 +3,11 @@ import { useState } from "react";
 import "./App.css";
 import Dashboard from "./Dashboard";
 
-const API_URL = `${import.meta.env.VITE_API_URL}/auth`;
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
+).replace(/\/$/, "");
+
+const API_URL = `${API_BASE_URL}/auth`;
 
 function App() {
   const [user, setUser] = useState(() => {
@@ -21,6 +25,7 @@ function App() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+
     setMessage("");
     setLoading(true);
 
@@ -39,10 +44,23 @@ function App() {
         body: JSON.stringify(requestBody),
       });
 
-      const data = await response.json();
+      // Safely read the response
+      const responseText = await response.text();
+
+      let data = {};
+
+      try {
+        data = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        throw new Error(
+          `Server returned an invalid response (HTTP ${response.status}). Check the backend.`
+        );
+      }
 
       if (!response.ok) {
-        throw new Error(data.message || "Something went wrong");
+        throw new Error(
+          data.message || `Request failed with status ${response.status}`
+        );
       }
 
       if (isRegister) {
@@ -50,16 +68,21 @@ function App() {
         setName("");
         setEmail("");
         setPassword("");
+
         setMessage("Registration successful! Please login.");
         setMessageType("success");
       } else {
+        if (!data.token || !data.user) {
+          throw new Error("Login response is missing user or token.");
+        }
+
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
 
         setUser(data.user);
       }
     } catch (error) {
-      setMessage(error.message);
+      setMessage(error.message || "Unable to connect to the server.");
       setMessageType("error");
     } finally {
       setLoading(false);
@@ -80,7 +103,6 @@ function App() {
     setMessage("");
   }
 
-  // Show Dashboard after successful login
   if (user) {
     return <Dashboard user={user} onLogout={handleLogout} />;
   }

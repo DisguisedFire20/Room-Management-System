@@ -502,3 +502,75 @@
     align-items: flex-start;
   }
 }
+/* FINAL UI POLISH */
+
+.all-bookings {
+  animation: bookingsFadeIn 0.35s ease;
+}
+
+@keyframes bookingsFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.booking-summary-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.booking-summary-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 7px 18px rgba(15, 23, 42, 0.07);
+}
+
+.booking-search:focus-within {
+  border-color: #93c5fd;
+  background: white;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.booking-search input::placeholder {
+  color: #94a3b8;
+}
+
+.booking-admin-actions button {
+  transition: all 0.2s ease;
+}
+
+.booking-admin-actions button:focus-visible,
+.booking-refresh-button:focus-visible,
+.booking-status-tabs button:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.25);
+  outline-offset: 2px;
+}
+
+.booking-empty-state {
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+@media (max-width: 650px) {
+  .all-bookings-heading h2 {
+    font-size: 22px;
+  }
+
+  .booking-summary-card {
+    padding: 18px;
+  }
+
+  .admin-booking-card {
+    padding: 16px;
+  }
+
+  .booking-admin-actions button {
+    min-width: 0;
+    padding: 10px;
+  }
+}

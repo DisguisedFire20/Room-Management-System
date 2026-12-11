@@ -1,12 +1,24 @@
 
 import { useState } from "react";
 import "./Dashboard.css";
+import "./BookRoom.css";
 
 const API_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 ).replace(/\/$/, "");
 
+function getDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
 function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
+  const today = new Date();
+  const minimumDate = getDateKey(today);
+
   const [roomId, setRoomId] = useState("");
   const [bookingDate, setBookingDate] = useState("");
   const [startTime, setStartTime] = useState("");
@@ -15,18 +27,54 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
 
-  const today = new Date();
-  const minimumDate = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, "0"),
-    String(today.getDate()).padStart(2, "0"),
-  ].join("-");
+  const [calendarMonth, setCalendarMonth] = useState(
+    () => new Date(today.getFullYear(), today.getMonth(), 1)
+  );
 
   const availableRooms = rooms.filter((room) => room.isAvailable);
 
   const selectedRoom = availableRooms.find(
     (room) => room._id === roomId
   );
+
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+
+  const monthName = calendarMonth.toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const calendarDays = [
+    ...Array(firstDay).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
+  ];
+
+  const isPreviousMonthDisabled =
+    year < today.getFullYear() ||
+    (year === today.getFullYear() && month <= today.getMonth());
+
+  function changeMonth(direction) {
+    setCalendarMonth(
+      new Date(year, month + direction, 1)
+    );
+  }
+
+  function selectDate(day) {
+    if (!day) return;
+
+    const selectedDate = new Date(year, month, day);
+    const dateKey = getDateKey(selectedDate);
+
+    if (dateKey < minimumDate) return;
+
+    setBookingDate(dateKey);
+    setMessage("");
+    setMessageType("");
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -119,6 +167,7 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
         <div className="empty-rooms">
           <h3>No rooms available</h3>
           <p>There are currently no available rooms to book.</p>
+
           <button
             type="button"
             className="cancel-booking-button"
@@ -131,6 +180,7 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
         <form className="booking-form" onSubmit={handleSubmit}>
           <div className="booking-form-heading">
             <div className="booking-form-icon">▣</div>
+
             <div>
               <h3>Reservation Details</h3>
               <p>Enter your preferred room and meeting schedule.</p>
@@ -139,6 +189,7 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
 
           <div className="input-group">
             <label htmlFor="roomId">Select Meeting Room</label>
+
             <select
               id="roomId"
               value={roomId}
@@ -146,6 +197,7 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
               required
             >
               <option value="">Choose a meeting room</option>
+
               {availableRooms.map((room) => (
                 <option key={room._id} value={room._id}>
                   {room.roomName} - {room.roomNumber}
@@ -161,7 +213,10 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
                   <span>SELECTED WORKSPACE</span>
                   <h3>{selectedRoom.roomName}</h3>
                 </div>
-                <span className="room-status available">Available</span>
+
+                <span className="room-status available">
+                  Available
+                </span>
               </div>
 
               <div className="selected-room-info">
@@ -169,14 +224,17 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
                   <strong>Room Number</strong>
                   <span>{selectedRoom.roomNumber}</span>
                 </p>
+
                 <p>
                   <strong>Capacity</strong>
                   <span>{selectedRoom.capacity} people</span>
                 </p>
+
                 <p>
                   <strong>Location</strong>
                   <span>{selectedRoom.location}</span>
                 </p>
+
                 <p>
                   <strong>Price per hour</strong>
                   <span>₹{selectedRoom.pricePerHour}</span>
@@ -187,21 +245,129 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
 
           <div className="booking-form-divider"></div>
 
-          <div className="input-group">
-            <label htmlFor="bookingDate">Booking Date</label>
+          <div className="calendar-section">
+            <div className="calendar-heading">
+              <div>
+                <label>Choose Booking Date</label>
+                <p>Select today or a future date.</p>
+              </div>
+
+              <div className="calendar-navigation">
+                <button
+                  type="button"
+                  onClick={() => changeMonth(-1)}
+                  disabled={isPreviousMonthDisabled}
+                  aria-label="Previous month"
+                >
+                  &#8249;
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => changeMonth(1)}
+                  aria-label="Next month"
+                >
+                  &#8250;
+                </button>
+              </div>
+            </div>
+
+            <div className="calendar-month-title">
+              {monthName}
+            </div>
+
+            <div className="calendar-grid">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
+                (day) => (
+                  <div className="calendar-weekday" key={day}>
+                    {day}
+                  </div>
+                )
+              )}
+
+              {calendarDays.map((day, index) => {
+                if (!day) {
+                  return (
+                    <div
+                      className="calendar-empty"
+                      key={`empty-${index}`}
+                    />
+                  );
+                }
+
+                const date = new Date(year, month, day);
+                const dateKey = getDateKey(date);
+                const isPast = dateKey < minimumDate;
+                const isSelected = bookingDate === dateKey;
+                const isToday = dateKey === minimumDate;
+
+                return (
+                  <button
+                    type="button"
+                    key={dateKey}
+                    className={[
+                      "calendar-day",
+                      isPast ? "past-date" : "",
+                      isSelected ? "selected-date" : "",
+                      isToday ? "today-date" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    disabled={isPast}
+                    onClick={() => selectDate(day)}
+                    aria-label={date.toLocaleDateString("en-IN", {
+                      dateStyle: "full",
+                    })}
+                    aria-pressed={isSelected}
+                  >
+                    {day}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="calendar-legend">
+              <span>
+                <span className="legend-dot today-dot"></span>
+                Today
+              </span>
+
+              <span>
+                <span className="legend-dot selected-dot"></span>
+                Selected date
+              </span>
+            </div>
+
+            <div className="selected-date-display">
+              <span>SELECTED BOOKING DATE</span>
+
+              <strong>
+                {bookingDate
+                  ? new Date(
+                      `${bookingDate}T00:00:00`
+                    ).toLocaleDateString("en-IN", {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })
+                  : "Please select a date"}
+              </strong>
+            </div>
+
             <input
-              id="bookingDate"
-              type="date"
-              min={minimumDate}
+              type="hidden"
+              name="bookingDate"
               value={bookingDate}
-              onChange={(e) => setBookingDate(e.target.value)}
-              required
             />
           </div>
+
+          <div className="booking-form-divider"></div>
 
           <div className="booking-time-fields">
             <div className="input-group">
               <label htmlFor="startTime">Start Time</label>
+
               <input
                 id="startTime"
                 type="time"
@@ -213,6 +379,7 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
 
             <div className="input-group">
               <label htmlFor="endTime">End Time</label>
+
               <input
                 id="endTime"
                 type="time"
@@ -224,7 +391,10 @@ function BookRoom({ user, rooms = [], onBookingCreated, onCancel }) {
           </div>
 
           {message && (
-            <div className={`form-message ${messageType}`} role="status">
+            <div
+              className={`form-message ${messageType}`}
+              role="status"
+            >
               {message}
             </div>
           )}

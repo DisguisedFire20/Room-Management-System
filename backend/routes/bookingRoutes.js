@@ -12,29 +12,26 @@ const router = express.Router();
 // CREATE BOOKING (LOGIN REQUIRED)
 router.post("/", protect, async (req, res) => {
   try {
-    const {
-      roomId,
-      bookingDate,
-      startTime,
-      endTime,
-    } = req.body;
+    const { roomId, bookingDate, startTime, endTime } = req.body;
 
-    // Get user ID from verified JWT, not request body
+    // Get user ID from verified JWT
     const userId = req.user._id;
 
+    // Validate required fields
     if (!roomId || !bookingDate || !startTime || !endTime) {
       return res.status(400).json({
         message: "Please provide all booking details",
       });
     }
 
+    // Validate room ID
     if (!mongoose.Types.ObjectId.isValid(roomId)) {
       return res.status(400).json({
         message: "Invalid room ID",
       });
     }
 
-    // Validate date
+    // Validate date format
     if (!/^\d{4}-\d{2}-\d{2}$/.test(bookingDate)) {
       return res.status(400).json({
         message: "Please enter a valid booking date",
@@ -54,7 +51,7 @@ router.post("/", protect, async (req, res) => {
       });
     }
 
-    // Validate time
+    // Validate time format
     const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
 
     if (!timeRegex.test(startTime) || !timeRegex.test(endTime)) {
@@ -63,12 +60,14 @@ router.post("/", protect, async (req, res) => {
       });
     }
 
+    // Validate time range
     if (startTime >= endTime) {
       return res.status(400).json({
         message: "End time must be later than start time",
       });
     }
 
+    // Find room
     const room = await Room.findById(roomId);
 
     if (!room) {
@@ -93,11 +92,13 @@ router.post("/", protect, async (req, res) => {
     });
 
     if (existingBooking) {
-      return res.status(400).json({
-        message: "This room is already booked for the selected time",
+      return res.status(409).json({
+        message:
+          "This room is already booked for the selected time",
       });
     }
 
+    // Create booking
     const booking = await Booking.create({
       userId,
       roomId,
@@ -130,7 +131,7 @@ router.get("/user/:userId", protect, async (req, res) => {
       });
     }
 
-    // Verify that the requested ID belongs to logged-in user
+    // Verify ownership
     if (req.user._id.toString() !== userId) {
       return res.status(403).json({
         message: "You can only view your own bookings",
@@ -202,17 +203,35 @@ router.put("/:id/status", protect, adminOnly, async (req, res) => {
       });
     }
 
-    const booking = await Booking.findByIdAndUpdate(
-      id,
-      { status },
-      { new: true, runValidators: true }
-    );
+    const booking = await Booking.findById(id);
 
     if (!booking) {
       return res.status(404).json({
         message: "Booking not found",
       });
     }
+
+    // Check conflicts before reactivating a booking
+    if (status === "Pending" || status === "Confirmed") {
+      const conflictingBooking = await Booking.findOne({
+        _id: { $ne: id },
+        roomId: booking.roomId,
+        bookingDate: booking.bookingDate,
+        status: { $ne: "Cancelled" },
+        startTime: { $lt: booking.endTime },
+        endTime: { $gt: booking.startTime },
+      });
+
+      if (conflictingBooking) {
+        return res.status(409).json({
+          message:
+            "Cannot update booking. This room already has another booking for the selected time.",
+        });
+      }
+    }
+
+    booking.status = status;
+    await booking.save();
 
     return res.status(200).json({
       message: "Booking status updated successfully",
@@ -246,7 +265,7 @@ router.put("/:id/cancel", protect, async (req, res) => {
       });
     }
 
-    // Verify ownership using authenticated user
+    // Verify booking ownership
     if (booking.userId.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         message: "You can only cancel your own bookings",

@@ -7,6 +7,7 @@ import EditRoom from "./EditRoom";
 import BookRoom from "./BookRoom";
 import MyBookings from "./MyBookings";
 import AllBookings from "./AllBookings";
+import AdminAnalytics from "./AdminAnalytics";
 
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
@@ -156,10 +157,12 @@ function Dashboard({ user, onLogout }) {
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: "▦" },
     { id: "rooms", label: "Meeting Rooms", icon: "▣" },
+
     ...(isAdmin
       ? [
           { id: "addRoom", label: "Add Room", icon: "+" },
           { id: "allBookings", label: "All Bookings", icon: "▤" },
+          { id: "analytics", label: "Admin Analytics", icon: "📊" },
         ]
       : [
           { id: "bookRoom", label: "Book a Room", icon: "+" },
@@ -167,6 +170,7 @@ function Dashboard({ user, onLogout }) {
         ]),
   ];
 
+  // Page titles
   const pageTitles = {
     dashboard: "Dashboard",
     rooms: "Meeting Rooms",
@@ -174,6 +178,7 @@ function Dashboard({ user, onLogout }) {
     bookRoom: "Book a Room",
     myBookings: "My Bookings",
     allBookings: "All Bookings",
+    analytics: "Admin Analytics",
   };
 
   // Change page
@@ -402,6 +407,20 @@ function Dashboard({ user, onLogout }) {
                   <span className="quick-arrow">→</span>
                 </button>
               )}
+
+              {isAdmin && (
+                <button
+                  className="quick-action-card"
+                  onClick={() => navigateTo("analytics")}
+                >
+                  <span className="quick-action-icon">📊</span>
+                  <span className="quick-action-text">
+                    <strong>Admin Analytics</strong>
+                    <small>View booking statistics and trends</small>
+                  </span>
+                  <span className="quick-arrow">→</span>
+                </button>
+              )}
             </section>
           </>
         )}
@@ -600,6 +619,13 @@ function Dashboard({ user, onLogout }) {
         {activeView === "allBookings" && isAdmin && (
           <section className="rooms-section">
             <AllBookings />
+          </section>
+        )}
+
+        {/* ADMIN ANALYTICS */}
+        {activeView === "analytics" && isAdmin && (
+          <section className="rooms-section">
+            <AdminAnalytics />
           </section>
         )}
 
